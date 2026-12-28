@@ -21,6 +21,12 @@
 - **發佈**：我要求才發佈，依 [設計第 3.12 節](docs/design.md#312-發佈) 辦理。版本號只改 `app/Directory.Build.props` 的 `Version`，走 `release/vX.Y.Z` 分支與 PR。合併後在對應的版本提交加上附註標籤 `vX.Y.Z`，只推送該標籤，不建立 GitHub Release。
 - **正式版**：驗收版放在 `app/artifacts/publish/MemSweep/`。正式版從標籤對應的提交發佈到全新、空的 `app/artifacts/release/vX.Y.Z/`。每次寫入 `D:\Utility\MemSweep\` 前先取得我的同意，等我結束 MemSweep 後再複製，保留既有的 `data\`。
 
+### 工作交接
+
+- 接手時，讀完上層和本專案的規範，再讀專案根目錄的 `HANDOFF.md`。如果還沒有交接檔，就從目前的 Git 狀態和相關文件確認進度。
+- 我要求交接或準備換討論串接續工作時，才建立或更新 `HANDOFF.md`。用繁體中文寫下目前的分支與提交、未提交和未推送的變更、重要決定、驗證結果、待辦事項與下一步。保留仍適用的內容，標明尚未查證的事項。
+- 接手時用 Git 核對交接內容。需要我同意的操作，仍依現行規範取得授權。
+
 ## 專案規則
 
 MemSweep 是 Windows 11 x64 的唯讀記憶體監看工具。系統匣與程式清單以實體 RAM 為主，命令列、複製報告與尖峰紀錄以 Windows 已認可的記憶體量（commit）為主。使用方式見 [README.md](README.md)。
