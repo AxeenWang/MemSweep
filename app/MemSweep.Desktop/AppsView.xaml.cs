@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using MemSweep.Core;
 
 namespace MemSweep.Desktop;
 
@@ -8,5 +10,13 @@ public partial class AppsView : UserControl
     public AppsView()
     {
         InitializeComponent();
+    }
+
+    private void SortClicked(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is FullWindowModel model)
+        {
+            model.SortApps(sender == ByDelta);
+        }
     }
 }

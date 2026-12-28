@@ -17,6 +17,8 @@ public sealed class AppListRow : ObservableObject
     private string _commitText = string.Empty;
     private IReadOnlyList<ComponentRow> _components = [];
     private bool _isExpanded;
+    private string _deltaText = "—";
+    private bool _isNew;
 
     public AppListRow(string key, bool isUnattributed)
     {
@@ -24,7 +26,7 @@ public sealed class AppListRow : ObservableObject
         IsUnattributed = isUnattributed;
     }
 
-    /// <summary>辨識同一列用的鍵：應用程式名稱。</summary>
+    /// <summary>和取樣及歷史比較共用的歸組鍵。</summary>
     public string Key { get; }
 
     public bool IsUnattributed { get; }
@@ -41,11 +43,31 @@ public sealed class AppListRow : ObservableObject
 
     public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value); }
 
-    internal void Update(AppGroup app)
+    internal long RamBytes { get; private set; }
+    internal long? DeltaBytes { get; private set; }
+
+    public string DeltaText { get => _deltaText; private set => Set(ref _deltaText, value); }
+
+    public bool IsNew { get => _isNew; private set => Set(ref _isNew, value); }
+
+    private void UpdateRam(long current, long? start, bool hasBaseline)
+    {
+        RamBytes = current;
+        RamText = FullWindowModel.Gigabytes(current);
+        IsNew = hasBaseline && !start.HasValue && !IsUnattributed;
+        long? delta = hasBaseline ? current - start.GetValueOrDefault() : null;
+        if (DeltaBytes != delta)
+        {
+            DeltaBytes = delta;
+            DeltaText = RamDelta.Format(delta);
+        }
+    }
+
+    internal void Update(AppGroup app, RamBaseline? baseline)
     {
         Name = app.Name;
         CountText = app.ProcessCount.ToString(CultureInfo.InvariantCulture);
-        RamText = FullWindowModel.Gigabytes(app.RamBytes);
+        UpdateRam(app.RamBytes, baseline?.Lookup(app.GroupKey), baseline is not null);
         CommitText = FullWindowModel.Gigabytes(app.CommitBytes);
         // 明細和應用程式一樣依 RAM 排序（Design 3.6）
         var components = app.Components
@@ -63,10 +85,10 @@ public sealed class AppListRow : ObservableObject
         }
     }
 
-    internal void UpdateUnattributed(long ramBytes, long commitBytes)
+    internal void UpdateUnattributed(long ramBytes, long commitBytes, RamBaseline? baseline)
     {
         Name = GroupedSnapshot.UnattributedName;
-        RamText = FullWindowModel.Gigabytes(ramBytes);
+        UpdateRam(ramBytes, baseline?.UnattributedRamBytes, baseline is not null);
         CommitText = FullWindowModel.Gigabytes(commitBytes);
     }
 }

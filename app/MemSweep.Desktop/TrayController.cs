@@ -22,6 +22,7 @@ internal sealed class TrayController : IDisposable
     private string? _iconKey;
     private GroupedSnapshot? _latest;
     private PeakState? _latestPeaks;
+    private RamBaseline? _latestBaseline;
 
     public TrayController(SettingsService settings)
     {
@@ -53,7 +54,7 @@ internal sealed class TrayController : IDisposable
         flyout.ShowPanel();
     }
 
-    public void Update(GroupedSnapshot grouped, PeakState peaks)
+    public void Update(GroupedSnapshot grouped, PeakState peaks, RamBaseline? baseline)
     {
         var snapshot = grouped.Snapshot;
         string text = TrayText.IconText(snapshot);
@@ -75,6 +76,7 @@ internal sealed class TrayController : IDisposable
         _notifyIcon.Visible = true;
         _latest = grouped;
         _latestPeaks = peaks;
+        _latestBaseline = baseline;
         if (_flyoutRequested)
         {
             _flyoutRequested = false;
@@ -91,7 +93,7 @@ internal sealed class TrayController : IDisposable
         }
         else if (_fullWindow is { IsVisible: true })
         {
-            _fullModel!.Update(grouped, peaks);
+            _fullModel!.Update(grouped, peaks, baseline);
         }
     }
 
@@ -105,7 +107,7 @@ internal sealed class TrayController : IDisposable
         }
         _flyout?.HidePanel();
         var window = EnsureFullWindow();
-        _fullModel!.Update(_latest, _latestPeaks!);
+        _fullModel!.Update(_latest, _latestPeaks!, _latestBaseline);
         window.ShowWindow();
     }
 
@@ -199,7 +201,7 @@ internal sealed class TrayController : IDisposable
         }
         if (_latest is not null)
         {
-            Update(_latest, _latestPeaks!);
+            Update(_latest, _latestPeaks!, _latestBaseline);
         }
     }
 

@@ -89,4 +89,42 @@ public sealed class SamplingLoopTests
     {
         Assert.AreEqual(TimeSpan.FromSeconds(2), SamplingLoop.DefaultPeriod);
     }
+
+
+    [TestMethod]
+    public async Task OnlySuccessfulSamplesEnterHistoryAndEachPublicationCarriesItsOwnBaseline()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        int calls = 0;
+        var history = new RamHistory();
+        var delayed = new List<Action>();
+        var model = new FullWindowModel(UsageThresholds.Default, TimeZoneInfo.Utc);
+        const long mb = 1024 * 1024;
+        var app = ReportSamples.Typical().Apps[0];
+        var peaks = new PeakState(null, PeakHistory.Empty, null);
+        var loop = new SamplingLoop(
+            () => (++calls) switch
+            {
+                1 => RamHistoryTests.At(0, app with { RamBytes = 300 * mb }),
+                2 => throw new Win32Exception(5),
+                _ => RamHistoryTests.At(12, app with { RamBytes = 550 * mb }),
+            },
+            current =>
+            {
+                var start = history.Record(current);
+                delayed.Add(() => model.Update(current, peaks, start));
+                if (delayed.Count == 2) cts.Cancel();
+            },
+            Fast);
+        await loop.RunAsync(cts.Token);
+
+        Assert.HasCount(2, delayed);
+        Assert.AreEqual(2, history.Count);
+        history.Record(RamHistoryTests.At(680));
+        delayed[0]();
+        Assert.AreEqual("—", model.Apps[0].DeltaText);
+        delayed[1]();
+        Assert.AreEqual("+250 MB", model.Apps[0].DeltaText);
+        Assert.AreEqual("近 12 秒", model.DeltaPeriod);
+    }
 }

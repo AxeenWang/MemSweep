@@ -10,7 +10,7 @@ internal static class ReportSamples
     private static long Gb(double value) => MemoryMath.FromGigabytes(value);
 
     private static AppGroup App(string name, int count, double commitGb, double ramGb, bool isWindows = false) =>
-        new(name, isWindows, count, Gb(commitGb), Gb(ramGb), Array.Empty<AppComponent>());
+        new(name, isWindows, count, Gb(commitGb), Gb(ramGb), Array.Empty<AppComponent>()) { GroupKey = name };
 
     /// <summary>commit 31.4 / 39.4 GB、RAM 20.5 / 31.4 GB、尖峰 36.8 GB，六個應用程式；依 RAM 的順序和依 commit 的不同。</summary>
     public static GroupedSnapshot Typical()

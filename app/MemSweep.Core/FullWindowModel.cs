@@ -9,7 +9,7 @@ public sealed record PeakRow(string FirstText, string TimeText, string CommitTex
 /// <summary>完整視窗的顯示資料（F-20～F-24）：總覽、程式、尖峰紀錄三個分頁。</summary>
 public sealed class FullWindowModel : ObservableObject
 {
-    private const string UnattributedKey = "#unattributed";
+    private const string UnattributedKey = "\0unattributed";
 
     private readonly TimeZoneInfo _zone;
     private PanelModel? _overview;
@@ -17,6 +17,9 @@ public sealed class FullWindowModel : ObservableObject
     private PeakHistory? _history;
     private IReadOnlyList<PeakRow> _bootPeaks = [];
     private IReadOnlyList<PeakRow> _dailyPeaks = [];
+    private bool _byDelta;
+    private string _deltaPeriod = string.Empty;
+    private string _deltaHint = string.Empty;
 
     public FullWindowModel(UsageThresholds thresholds, TimeZoneInfo zone)
     {
@@ -33,7 +36,7 @@ public sealed class FullWindowModel : ObservableObject
     /// <summary>總覽另外顯示的分頁檔大小（F-22）。</summary>
     public string PageFileText { get => _pageFileText; private set => Set(ref _pageFileText, value); }
 
-    /// <summary>所有應用程式依 RAM 由大到小，最後一列是「系統（不屬於任何程式）」（F-23）。</summary>
+    /// <summary>程式預設依 RAM 排序，系統列固定在最後（F-23、F-26）。</summary>
     public ObservableCollection<AppListRow> Apps { get; } = [];
 
     /// <summary>開機尖峰，新的在前。</summary>
@@ -42,11 +45,24 @@ public sealed class FullWindowModel : ObservableObject
     /// <summary>每日尖峰，新的在前。</summary>
     public IReadOnlyList<PeakRow> DailyPeaks { get => _dailyPeaks; private set => Set(ref _dailyPeaks, value); }
 
-    public void Update(GroupedSnapshot grouped, PeakState peaks)
+    /// <summary>增減排序以原始位元組為準，點 RAM 時恢復目前用量排序。</summary>
+    public bool ByDelta { get => _byDelta; private set => Set(ref _byDelta, value); }
+    public string DeltaPeriod { get => _deltaPeriod; private set => Set(ref _deltaPeriod, value); }
+    public string DeltaHint { get => _deltaHint; private set => Set(ref _deltaHint, value); }
+
+    /// <summary>點欄名時立即重排目前畫面。背景更新也沿用這個順序。</summary>
+    public void SortApps(bool byDelta)
+    {
+        if (ByDelta == byDelta) return;
+        ByDelta = byDelta;
+        PlaceRows(Apps);
+    }
+
+    public void Update(GroupedSnapshot grouped, PeakState peaks, RamBaseline? baseline = null)
     {
         Overview = PanelModel.Build(grouped, peaks.BootPeak, Thresholds, peaks.StorageWarning);
         PageFileText = "分頁檔大小：" + Gigabytes(grouped.Snapshot.PageFileTotalBytes);
-        UpdateApps(grouped);
+        UpdateApps(grouped, baseline);
 
         // 尖峰紀錄只在有變動時（換成新的 PeakHistory）才重建
         if (!ReferenceEquals(peaks.History, _history))
@@ -59,39 +75,61 @@ public sealed class FullWindowModel : ObservableObject
 
     internal static string Gigabytes(long bytes) => MemoryMath.FormatGigabytes(bytes) + " GB";
 
-    private void UpdateApps(GroupedSnapshot grouped)
+    private void UpdateApps(GroupedSnapshot grouped, RamBaseline? baseline)
     {
-        int index = 0;
-        foreach (var app in grouped.AppsByRam)
-        {
-            Place(index++, app.Name, false).Update(app);
-        }
-        Place(index++, UnattributedKey, true).UpdateUnattributed(grouped.UnattributedRamBytes, grouped.UnattributedCommitBytes);
+        var now = grouped.Snapshot.Timestamp;
+        DeltaPeriod = baseline is null ? string.Empty : RamDelta.Period(now - baseline.Timestamp);
+        DeltaHint = baseline is null
+            ? "等待下一次成功取樣"
+            : FormattableString.Invariant($"{Local(baseline.Timestamp):yyyy-MM-dd HH:mm:ss} ～ {Local(now):yyyy-MM-dd HH:mm:ss}\n目前 RAM 減去起點 RAM");
 
-        // 這次沒有出現的列都被擠到最後面
-        while (Apps.Count > index)
+        // 依歸組鍵重用既有列。同名程式交換排名後，展開狀態仍跟著原程式。
+        var existing = Apps.ToDictionary(row => row.Key, StringComparer.OrdinalIgnoreCase);
+        var rows = new List<AppListRow>(grouped.Apps.Count + 1);
+        foreach (var app in grouped.Apps)
+        {
+            var row = existing.GetValueOrDefault(app.GroupKey) ?? new AppListRow(app.GroupKey, false);
+            row.Update(app, baseline);
+            rows.Add(row);
+        }
+        var system = existing.GetValueOrDefault(UnattributedKey) ?? new AppListRow(UnattributedKey, true);
+        system.UpdateUnattributed(grouped.UnattributedRamBytes, grouped.UnattributedCommitBytes, baseline);
+        rows.Add(system);
+        PlaceRows(rows);
+    }
+
+    private void PlaceRows(IEnumerable<AppListRow> rows)
+    {
+        // 系統列固定最後。差額用未換算的位元組排序，同值時才比較目前用量。
+        var ordered = rows.OrderBy(row => row.IsUnattributed)
+            .ThenByDescending(row => ByDelta ? row.DeltaBytes : null)
+            .ThenByDescending(row => row.RamBytes)
+            .ThenBy(row => row.Name, StringComparer.Ordinal)
+            .ThenBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        for (int index = 0; index < ordered.Length; index++)
+        {
+            Place(index, ordered[index]);
+        }
+        while (Apps.Count > ordered.Length)
         {
             Apps.RemoveAt(Apps.Count - 1);
         }
     }
 
-    // 把鍵相同的列移到 index；沒有就新增一列。從 index 往後找，所以同名的列依出現順序對應
-    private AppListRow Place(int index, string key, bool isUnattributed)
+    private void Place(int index, AppListRow row)
     {
-        for (int i = index; i < Apps.Count; i++)
+        if (index < Apps.Count && Apps[index] == row) return;
+        int previous = Apps.IndexOf(row);
+        if (previous < 0)
         {
-            if (Apps[i].Key == key)
-            {
-                if (i != index)
-                {
-                    Apps.Move(i, index);
-                }
-                return Apps[index];
-            }
+            Apps.Insert(index, row);
         }
-        var row = new AppListRow(key, isUnattributed);
-        Apps.Insert(index, row);
-        return row;
+        else
+        {
+            Apps.Move(previous, index);
+        }
     }
 
     private PeakRow BootRow(BootPeak boot) =>

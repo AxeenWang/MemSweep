@@ -10,7 +10,11 @@ public sealed record AppGroup(
     int ProcessCount,
     long CommitBytes,
     long RamBytes,
-    IReadOnlyList<AppComponent> Components);
+    IReadOnlyList<AppComponent> Components)
+{
+    // 沿用歸組時的執行檔路徑或保留鍵；報告只顯示 Name。
+    internal string GroupKey { get; init; } = Name;
+}
 
 /// <summary>
 /// 歸組後的快照。Apps 依 commit 由大到小，供命令列、報告與尖峰紀錄使用；畫面改用 AppsByRam（Design 3.1）。

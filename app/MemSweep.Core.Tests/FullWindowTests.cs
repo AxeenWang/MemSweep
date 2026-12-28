@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Media;
 using MemSweep.Core;
 using MemSweep.Desktop;
 
@@ -30,8 +31,12 @@ public sealed class FullWindowTests
     }
 
     // 文字所在的欄；畫面上的左右順序看欄，不看元素的先後
-    private static int ColumnOf(DependencyObject root, string text) =>
-        Grid.GetColumn(WpfLayout.Descendants(root).OfType<TextBlock>().Single(t => t.Text == text));
+    private static int ColumnOf(DependencyObject root, string text)
+    {
+        var block = WpfLayout.Descendants(root).OfType<TextBlock>().Single(t => t.Text == text);
+        // 可排序欄的標題包在按鈕裡，欄位由按鈕決定。
+        return Grid.GetColumn(block.Parent is Grid ? block : WpfLayout.Ancestor<Button>(block));
+    }
 
     [STATestMethod]
     public void AppsViewListsEveryAppUnderTheColumnHeaders()
@@ -233,5 +238,144 @@ public sealed class FullWindowTests
         Assert.HasCount(4, offsets);
         Assert.AreEqual(1, offsets.Distinct().Count(), string.Join(" | ", offsets));
         window.Close();
+    }
+
+    [STATestMethod]
+    public void AppsViewSortsExistingExpandedRowsFromTheHeaders()
+    {
+        var model = ModelWithComponents();
+        var view = WpfLayout.Sized(new AppsView { DataContext = model }, 480, 290);
+        var buttons = WpfLayout.Descendants(view).OfType<Button>().ToArray();
+        var byRam = buttons.Single(b => b.Name == "ByRam");
+        var byDelta = buttons.Single(b => b.Name == "ByDelta");
+        Assert.IsTrue(byRam.Focusable && byDelta.Focusable);
+        CollectionAssert.Contains(WpfLayout.Texts(view), "RAM 增減");
+        CollectionAssert.Contains(WpfLayout.Texts(view), "—");
+        Assert.IsLessThan(Grid.GetColumn(byDelta), Grid.GetColumn(byRam));
+        Assert.IsLessThan(ColumnOf(view, "Commit"), Grid.GetColumn(byDelta));
+
+        var history = new RamHistory();
+        var typical = ReportSamples.Typical();
+        var alpha = typical.Apps[0];
+        var beta = typical.Apps[1];
+        const long mb = 1024 * 1024;
+        history.Record(RamHistoryTests.At(0, alpha with { RamBytes = 300 * mb }, beta with { RamBytes = 6000 * mb }));
+        var now = RamHistoryTests.At(600,
+            alpha with { RamBytes = 1500 * mb, Components = [new AppComponent("demo", 2, 0, 1500 * mb)] },
+            beta with { RamBytes = 5800 * mb },
+            typical.Apps[2] with { RamBytes = 512 * mb });
+        var start = history.Record(now);
+        model.Update(now, NoPeaks, start);
+        view.UpdateLayout();
+        var expanded = model.Apps[1];
+        expanded.IsExpanded = true;
+        byDelta.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        view.UpdateLayout();
+        Assert.IsTrue(model.ByDelta);
+        Assert.AreSame(expanded, model.Apps[0]);
+        var texts = WpfLayout.Texts(view);
+        CollectionAssert.IsSubsetOf(new[] { "近 10 分鐘", "+1200 MB", "−200 MB", "新出現", "demo ×2" }, texts);
+        StringAssert.Contains(byDelta.ToolTip!.ToString()!, "RAM");
+        Assert.IsLessThan(ColumnOf(view, "−200 MB"), ColumnOf(view, model.Apps[2].RamText));
+        Assert.IsLessThan(ColumnOf(view, "Commit"), ColumnOf(view, "−200 MB"));
+
+        model.Update(now, NoPeaks, start);
+        byRam.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        view.UpdateLayout();
+        Assert.IsFalse(model.ByDelta);
+        Assert.AreSame(expanded, model.Apps[1]);
+        Assert.IsTrue(expanded.IsExpanded);
+    }
+
+    [STATestMethod]
+    [DataRow(520, 360)]
+    [DataRow(760, 560)]
+    public void AppDeltaColumnKeepsComponentMemoryAligned(int width, int height)
+    {
+        var model = ModelWithComponents();
+        var app = ReportSamples.Typical().Apps[0] with
+        {
+            Name = new string('長', 80),
+            RamBytes = Gb(31.0),
+            Components = [new AppComponent("detail.exe", 1, Gb(6), Gb(5))],
+        };
+        var history = new RamHistory();
+        history.Record(RamHistoryTests.At(0));
+        var now = RamHistoryTests.At(600, app);
+        model.Update(now, NoPeaks, history.Record(now));
+        model.Apps[0].IsExpanded = true;
+        var window = new FullWindow { DataContext = model };
+        var content = WindowContent(window, width, height, 1);
+        var view = WpfLayout.Descendants(content).OfType<AppsView>().Single();
+        var texts = WpfLayout.Descendants(view).OfType<TextBlock>().ToList();
+        double Right(string text)
+        {
+            var block = texts.First(t => t.Text == text && t.Visibility == Visibility.Visible);
+            return block.TranslatePoint(new Point(block.ActualWidth, 0), view).X;
+        }
+
+        Assert.AreEqual(Right("31.0 GB"), Right("5.0 GB"), 0.5);
+        Assert.AreEqual(Right(model.Apps[0].CommitText), Right("6.0 GB"), 0.5);
+        var label = texts.Single(t => t.Text == app.Name);
+        Assert.AreEqual(app.Name, label.ToolTip);
+        foreach (var value in new[] { "新出現", "+31744 MB", "近 10 分鐘", "RAM 增減" })
+        {
+            var block = texts.Single(t => t.Text == value && t.Visibility == Visibility.Visible);
+            var natural = new TextBlock
+            {
+                Text = value,
+                FontFamily = block.FontFamily,
+                FontSize = block.FontSize,
+                FontWeight = block.FontWeight,
+            };
+            natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Assert.IsTrue(block.ActualWidth >= natural.DesiredSize.Width - 0.5, value);
+            Assert.IsTrue(Right(value) <= view.ActualWidth + 0.5, value);
+        }
+        window.Close();
+    }
+
+    [STATestMethod]
+    [DataRow("Light", 1.0)]
+    [DataRow("Light", 1.5)]
+    [DataRow("Dark", 1.0)]
+    [DataRow("Dark", 1.5)]
+    public void DeltaHeadersFollowThemeAndKeyboardSortAtBothScales(string theme, double scale)
+    {
+        var model = ModelWithComponents();
+        var view = new AppsView { DataContext = model };
+        view.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri($"pack://application:,,,/MemSweep;component/Themes/{theme}.xaml"),
+        });
+        VisualTreeHelper.SetRootDpi(view, new DpiScale(scale, scale));
+        WpfLayout.Sized(view, 460, 270);
+        var apps = ReportSamples.Typical();
+        var history = new RamHistory();
+        history.Record(RamHistoryTests.At(0));
+        var current = RamHistoryTests.At(600, apps.Apps[0]);
+        var start = history.Record(current);
+        model.Update(current, NoPeaks, start);
+        view.UpdateLayout();
+
+        var buttons = WpfLayout.Descendants(view).OfType<Button>().ToList();
+        var delta = buttons.Single(b => b.Name == "ByDelta");
+        var ram = buttons.Single(b => b.Name == "ByRam");
+        var marker = WpfLayout.Descendants(view).OfType<TextBlock>()
+            .Single(t => t.Text == "新出現" && t.Visibility == Visibility.Visible);
+        Assert.AreSame(view.FindResource("AccentBrush"), marker.Foreground);
+        Assert.IsTrue(delta.IsTabStop && ram.IsTabStop);
+        Assert.IsTrue(delta.ActualWidth <= 106 && delta.ActualWidth > 0);
+
+        // WPF 的按鈕以同一個 Click 事件處理滑鼠與鍵盤操作。
+        foreach (var button in new[] { delta, ram })
+        {
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            view.UpdateLayout();
+            var arrows = WpfLayout.Descendants(view).OfType<TextBlock>()
+                .Where(t => t.Text.Trim() == "↓" && t.Visibility == Visibility.Visible).ToArray();
+            Assert.HasCount(1, arrows);
+            Assert.AreSame(button, WpfLayout.Ancestor<Button>(arrows[0]));
+        }
     }
 }

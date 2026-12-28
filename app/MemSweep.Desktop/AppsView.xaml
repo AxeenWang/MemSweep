@@ -1,7 +1,7 @@
 <UserControl x:Class="MemSweep.Desktop.AppsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- 「程式」分頁（F-23）；DataContext 是 FullWindowModel，列會原地更新，所以用一般的 OneWay 繫結 -->
+  <!-- 「程式」分頁（F-23、F-26）；DataContext 是 FullWindowModel，列會原地更新，所以用一般的 OneWay 繫結 -->
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
     <Style x:Key="ExpandToggle" TargetType="ToggleButton">
@@ -26,26 +26,77 @@
       </Setter>
     </Style>
     <Style x:Key="HeaderText" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Margin" Value="0,0,0,3" />
       <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="SortHeader" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="FocusBorder" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" Padding="1,2">
+              <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="FocusBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
   </UserControl.Resources>
 
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="0,12,8,0">
-      <!-- 欄位：展開、名稱、行程數、RAM（私用工作集）、commit（F-23） -->
+      <!-- 欄位：展開、名稱、行程數、RAM（私用工作集）、RAM 增減、commit（F-23、F-26） -->
       <Grid Margin="0,0,0,4">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="20" />
           <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="64" />
-          <ColumnDefinition Width="84" />
-          <ColumnDefinition Width="84" />
+          <ColumnDefinition Width="52" />
+          <ColumnDefinition Width="78" />
+          <ColumnDefinition Width="106" />
+          <ColumnDefinition Width="78" />
         </Grid.ColumnDefinitions>
         <TextBlock Grid.Column="1" Text="名稱" Style="{StaticResource HeaderText}" />
         <TextBlock Grid.Column="2" Text="行程數" Style="{StaticResource HeaderText}" HorizontalAlignment="Right" />
-        <TextBlock Grid.Column="3" Text="RAM" Style="{StaticResource HeaderText}" HorizontalAlignment="Right" />
-        <TextBlock Grid.Column="4" Text="Commit" Style="{StaticResource HeaderText}" HorizontalAlignment="Right" />
+        <Button Grid.Column="3" x:Name="ByRam" Style="{StaticResource SortHeader}" Click="SortClicked"
+                ToolTip="依目前的 RAM 用量由大到小排列" AutomationProperties.Name="依目前 RAM 用量排序">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="RAM" />
+            <TextBlock Text=" ↓">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ByDelta}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="4" x:Name="ByDelta" Style="{StaticResource SortHeader}" Click="SortClicked"
+                ToolTip="{Binding DeltaHint}" AutomationProperties.Name="依 RAM 增減排序">
+          <StackPanel>
+            <TextBlock Text="{Binding DeltaPeriod}" HorizontalAlignment="Right" FontSize="11" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <TextBlock Text="RAM 增減" />
+              <TextBlock Text=" ↓" Visibility="{Binding ByDelta, Converter={StaticResource VisibleWhenTrue}}" />
+            </StackPanel>
+          </StackPanel>
+        </Button>
+        <TextBlock Grid.Column="5" Text="Commit" HorizontalAlignment="Right" Style="{StaticResource HeaderText}" />
       </Grid>
       <Border Height="1" Background="{DynamicResource PanelBorderBrush}" Margin="0,0,0,4" />
 
@@ -57,15 +108,22 @@
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="20" />
                   <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="64" />
-                  <ColumnDefinition Width="84" />
-                  <ColumnDefinition Width="84" />
+                  <ColumnDefinition Width="52" />
+                  <ColumnDefinition Width="78" />
+                  <ColumnDefinition Width="106" />
+                  <ColumnDefinition Width="78" />
                 </Grid.ColumnDefinitions>
                 <ToggleButton x:Name="Toggle" IsChecked="{Binding IsExpanded}" Style="{StaticResource ExpandToggle}" />
-                <TextBlock x:Name="AppName" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <DockPanel Grid.Column="1" Margin="0,0,3,0">
+                  <TextBlock DockPanel.Dock="Right" Text="新出現" FontSize="11" Margin="3,0,0,0"
+                             VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+                             Visibility="{Binding IsNew, Converter={StaticResource VisibleWhenTrue}}" />
+                  <TextBlock x:Name="AppName" Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
                 <TextBlock Grid.Column="2" Text="{Binding CountText}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" Text="{Binding RamText}" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="4" Text="{Binding CommitText}" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Text="{Binding DeltaText}" HorizontalAlignment="Right" ToolTip="{Binding DataContext.DeltaHint, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                <TextBlock Grid.Column="5" Text="{Binding CommitText}" HorizontalAlignment="Right" />
               </Grid>
 
               <!-- 明細：依執行檔名稱合併，node 再依套件區分 -->
@@ -77,12 +135,13 @@
                     <Grid Margin="0,1">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="84" />
-                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition Width="78" />
+                        <ColumnDefinition Width="106" />
+                        <ColumnDefinition Width="78" />
                       </Grid.ColumnDefinitions>
                       <TextBlock Text="{Binding Name}" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Text="{Binding RamText}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
-                      <TextBlock Grid.Column="2" Text="{Binding CommitText}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Column="3" Text="{Binding CommitText}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

@@ -323,4 +323,47 @@ public sealed class AppGrouperTests
         Assert.IsNull(AppGrouper.CompanyKey("   "));
         Assert.IsNull(AppGrouper.CompanyKey(null));
     }
+
+    [TestMethod]
+    public void SameNameKeepsItsExpansionWhenPathsExchangeRank()
+    {
+        static GroupedSnapshot Pair(long first, long second, string path) => new Fixture()
+            .Add(1, 0, "demo.exe", 40, path, description: "同名", ramMb: first)
+            .Add(2, 0, "demo.exe", 50, @"D:\other\demo.exe", description: "同名", ramMb: second)
+            .Group();
+
+        var model = new FullWindowModel(UsageThresholds.Default, TimeZoneInfo.Utc);
+        var peaks = new PeakState(null, PeakHistory.Empty, null);
+        model.Update(Pair(30, 10, @"C:\Test\demo.exe"), peaks);
+        var first = model.Apps[0];
+        first.IsExpanded = true;
+
+        model.Update(Pair(5, 20, @"c:\test\DEMO.EXE"), peaks);
+        Assert.AreSame(first, model.Apps[1]);
+        Assert.IsTrue(model.Apps[1].IsExpanded);
+        Assert.IsFalse(model.Apps[0].IsExpanded);
+    }
+
+    [TestMethod]
+    public void GroupKeysMatchTheOriginalGroupingWithoutLeakingPaths()
+    {
+        const string privatePath = @"D:\sample-identity\worker.exe";
+        var grouped = new Fixture()
+            .Add(1, 0, "worker.exe", 10, privatePath)
+            .Add(2, 0, "worker.exe", 20, privatePath.ToUpperInvariant())
+            .Add(3, 0, "missing.exe", 40)
+            .Add(4, 0, "svc.exe", 30, @"C:\Windows\svc.exe")
+            .Group();
+        Assert.HasCount(3, grouped.Apps);
+        Assert.AreEqual(2, Row(grouped, "worker.exe").ProcessCount);
+        Assert.AreEqual(privatePath, Row(grouped, "worker.exe").GroupKey);
+        Assert.AreEqual("\0name:missing.exe", Row(grouped, "missing.exe").GroupKey);
+        Assert.AreEqual("\0windows", grouped.Apps.Single(a => a.IsWindows).GroupKey);
+        Assert.IsFalse(ReportFormatter.ToText(grouped).Contains("sample-identity", StringComparison.Ordinal));
+        Assert.IsFalse(ReportFormatter.ToJson(grouped).Contains("sample-identity", StringComparison.Ordinal));
+        var tracker = new PeakTracker();
+        tracker.Update(grouped);
+        CollectionAssert.DoesNotContain(
+            tracker.TodayPeak!.TopApps.Select(a => a.Name).ToArray(), privatePath);
+    }
 }

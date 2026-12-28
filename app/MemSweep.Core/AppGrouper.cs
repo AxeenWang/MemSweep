@@ -62,8 +62,8 @@ public sealed class AppGrouper
             processRam += process.PrivateWorkingSetBytes;
         }
 
-        var apps = builders.Values
-            .Select(b => b.Build())
+        var apps = builders
+            .Select(pair => pair.Value.Build(pair.Key))
             .OrderByDescending(a => a.CommitBytes)
             .ThenBy(a => a.Name, StringComparer.Ordinal)
             .ToList();
@@ -203,7 +203,7 @@ public sealed class AppGrouper
                 c.Ram + process.PrivateWorkingSetBytes);
         }
 
-        public AppGroup Build() => new(
+        public AppGroup Build(string key) => new(
             name,
             isWindows,
             _count,
@@ -213,6 +213,9 @@ public sealed class AppGrouper
                 .Select(c => new AppComponent(c.Name, c.Count, c.Commit, c.Ram))
                 .OrderByDescending(c => c.CommitBytes)
                 .ThenBy(c => c.Name, StringComparer.Ordinal)
-                .ToList());
+                .ToList())
+        {
+            GroupKey = key,
+        };
     }
 }

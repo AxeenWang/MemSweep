@@ -63,6 +63,7 @@ public partial class App : Application
 
         // MemorySampler 只在取樣迴圈裡使用；PeakRecorder 另外會在結束時由 UI 執行緒呼叫，自己有 lock
         var sampler = MemorySampler.CreateDefault();
+        var history = new RamHistory();
         var loop = new SamplingLoop(
             () =>
             {
@@ -72,8 +73,10 @@ public partial class App : Application
             },
             grouped =>
             {
+                // 成功取樣只在這裡記一次。交給畫面的起點和目前值來自同一次發布。
+                var baseline = history.Record(grouped);
                 var state = peaks.State;
-                Dispatcher.BeginInvoke(new Action(() => _tray?.Update(grouped, state)));
+                Dispatcher.BeginInvoke(new Action(() => _tray?.Update(grouped, state, baseline)));
             },
             SamplingLoop.DefaultPeriod);
 

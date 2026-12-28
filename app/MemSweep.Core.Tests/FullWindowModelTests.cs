@@ -17,7 +17,10 @@ public sealed class FullWindowModelTests
     private static FullWindowModel Model() => new(UsageThresholds.Default, Zone);
 
     private static AppGroup App(string name, double commitGb, params AppComponent[] components) =>
-        new(name, false, Math.Max(1, components.Sum(c => c.ProcessCount)), Gb(commitGb), Gb(commitGb / 2), components);
+        new(name, false, Math.Max(1, components.Sum(c => c.ProcessCount)), Gb(commitGb), Gb(commitGb / 2), components)
+        {
+            GroupKey = name,
+        };
 
     private static GroupedSnapshot WithApps(params AppGroup[] apps) => ReportSamples.Typical() with { Apps = apps };
 
@@ -151,11 +154,14 @@ public sealed class FullWindowModelTests
     {
         // 不同路徑的最上層程式可能有相同的檔案描述（R-5 只合併相同路徑）
         var model = Model();
-        model.Update(WithApps(App("Node.js JavaScript Runtime", 1.4), App("Node.js JavaScript Runtime", 0.5)), NoPeaks);
+        var left = App("Node.js JavaScript Runtime", 1.4) with { GroupKey = @"C:\one\node.exe" };
+        var right = App("Node.js JavaScript Runtime", 0.5) with { GroupKey = @"D:\two\node.exe" };
+        model.Update(WithApps(left, right), NoPeaks);
         var second = model.Apps[1];
         second.IsExpanded = true;
 
-        model.Update(WithApps(App("Node.js JavaScript Runtime", 1.4), App("Node.js JavaScript Runtime", 0.6)), NoPeaks);
+        var nextRight = right with { CommitBytes = Gb(0.6), RamBytes = Gb(0.3) };
+        model.Update(WithApps(left, nextRight), NoPeaks);
 
         Assert.HasCount(3, model.Apps);
         Assert.AreSame(second, model.Apps[1]);
@@ -223,5 +229,44 @@ public sealed class FullWindowModelTests
         Assert.AreSame(before, model.DailyPeaks);
         CollectionAssert.DoesNotContain(changed, nameof(FullWindowModel.DailyPeaks));
         CollectionAssert.DoesNotContain(changed, nameof(FullWindowModel.BootPeaks));
+    }
+
+
+    [TestMethod]
+    public void FirstOpenAndSettingsRefreshReuseTheBackgroundComparison()
+    {
+        const long mb = 1024 * 1024;
+        var a = App("甲", 1);
+        var b = App("乙", 6);
+        var history = new RamHistory();
+        var current = RamHistoryTests.At(0, a with { RamBytes = 300 * mb }, b with { RamBytes = 6000 * mb });
+        history.Record(current);
+        for (int t = 2; t < 600; t += 2)
+        {
+            history.Record(RamHistoryTests.At(t, a, b));
+        }
+        current = RamHistoryTests.At(600, a with { RamBytes = 1500 * mb }, b with { RamBytes = 5800 * mb });
+        var start = history.Record(current);
+        var model = Model();
+        model.Update(current, NoPeaks, start);
+        Assert.AreEqual("乙", model.Apps[0].Name);
+
+        model.SortApps(true);
+        model.Apps[0].IsExpanded = true;
+        for (int i = 0; i < 3; i++)
+        {
+            model.Update(current, NoPeaks, start);
+            Assert.AreEqual("+1200 MB", model.Apps[0].DeltaText);
+            Assert.AreEqual("−200 MB", model.Apps[1].DeltaText);
+            Assert.AreEqual("近 10 分鐘", model.DeltaPeriod);
+            Assert.IsTrue(model.Apps[0].IsExpanded);
+            Assert.AreEqual(61, history.Count);
+        }
+
+        var reopened = RamHistoryTests.At(602, a with { RamBytes = a.RamBytes + mb });
+        model.Update(reopened, NoPeaks, history.Record(reopened));
+        Assert.AreEqual("+1 MB", model.Apps[0].DeltaText);
+        Assert.IsTrue(model.Apps[0].IsExpanded);
+        Assert.HasCount(2, model.Apps);
     }
 }
