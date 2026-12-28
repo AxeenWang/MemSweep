@@ -40,9 +40,12 @@
 
 ```text
 MemSweep/                      repo 根目錄
-├─ AGENTS.md、AGENTS_cht.md、CLAUDE.md、README.md
+├─ AGENTS.md、CLAUDE.md、README.md
 ├─ .gitignore、.gitattributes
+├─ .camp/                      AI 暫存，不進版控
+├─ .agent_tools/               可重複使用的本機小工具，不進版控
 ├─ docs/
+│  ├─ 來源資料/                 使用者提供的原始資料，唯讀，不進版控
 │  ├─ spec.md
 │  ├─ design.md
 │  └─ development/             每個 Phase 一份實作計畫，開工時才寫
@@ -183,7 +186,7 @@ MemSweep.Cli：單次取樣 ──▶ status／status --json／check
 
 - 開啟時在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 寫入值 `MemSweep`，內容是加上引號的 `MemSweep.exe` 完整路徑；關閉時刪除該值。
 - 設定為開啟時，每次啟動都檢查路徑；exe 被移動過就更新。
-- 登錄操作包在 `IAutoStartRegistry` 介面後面。測試使用假的實作；開發期間不在使用者電腦上實際切換（AGENTS.md「System Safety」）。
+- 登錄操作包在 `IAutoStartRegistry` 介面後面。測試使用假的實作；開發期間不在使用者電腦上實際切換（AGENTS.md「系統安全」）。
 - 儲存設定時先寫入 `settings.json`，成功後才套用新設定；開機自動啟動的開關有改變時才寫入或刪除登錄值，只改其他設定時不動登錄（例如另一份 MemSweep 登記的值）。上一次登錄操作失敗時，下一次儲存也會重試，不會因為開關沒有改變就回報成功（Phase 04 整體審查發現）。
 - 寫入 `settings.json` 失敗時設定維持不變，設定視窗顯示「無法寫入 settings.json，設定沒有儲存」。登錄操作失敗時新設定照樣生效，設定視窗顯示「設定已儲存，但無法變更開機自動啟動」。啟動時的路徑檢查失敗不顯示，下次啟動再試。
 
@@ -293,7 +296,7 @@ MemSweep.Cli：單次取樣 ──▶ status／status --json／check
 #### 發佈新版本
 
 - 何時發佈新版本由使用者決定。改版本號是程式碼變更，走 `release/vX.Y.Z` 分支與 PR。
-- 使用者合併後，在 `main` 的該 merge commit 打上附註 tag `vX.Y.Z`（訊息為「MemSweep X.Y.Z」）並推送。不建立 GitHub Release〔使用者決定〕；之後需要時可從 tag 補做。
+- 經使用者同意快轉合併後，在 `main` 上該次發佈的版本提交打上附註 tag `vX.Y.Z`（訊息為「MemSweep X.Y.Z」）並推送。不建立 GitHub Release〔使用者決定〕；之後需要時可從 tag 補做。
 - 從該 commit 發佈到全新的 `app/artifacts/release/vX.Y.Z/`（上面兩個指令的輸出資料夾改為這裡），確保裡面沒有 `data\` 或之前留下的檔案。
 
 #### 正式版與驗收版
@@ -314,7 +317,7 @@ MemSweep.Cli：單次取樣 ──▶ status／status --json／check
 - **即時系統測試**（標記 `Live` 類別，唯讀）：`SystemReader` 取得的數值合理；commit 已用與 `Win32_OperatingSystem` 的數值相差在容許範圍內，作為 A-01 的自動化替代。Phase 05 起加上：各行程的私用工作集不大於工作集；RAM 使用率與 `GlobalMemoryStatusEx` 的 `dwMemoryLoad` 相差不超過 1 個百分點，作為 A-10 的自動化替代。
 - **A-07 自動檢查**：以反射列出 Core、Desktop、Cli 組件中所有 P/Invoke 進入點，確認沒有 `EmptyWorkingSet`、`SetProcessWorkingSetSize`、`SetProcessWorkingSetSizeEx`、`NtSetSystemInformation`、`SetSystemFileCacheSize`、`AdjustTokenPrivileges`、`TerminateProcess`、`NtTerminateProcess`、`NtSetInformationProcess`、`VirtualFreeEx`。這項檢查只涵蓋以 `DllImport`／`LibraryImport` 宣告的呼叫。
 - **人工驗收**（各 Phase 結束時）：A-01 對照工作管理員、A-02、A-03 常駐 1 小時量測、A-05 以 Excel 開啟、A-06、A-08；Phase 05 加上 A-10、A-11 對照工作管理員。
-- 任何測試都不得改變系統記憶體狀態或實際寫入開機啟動登錄（AGENTS.md「System Safety」）。
+- 任何測試都不得改變系統記憶體狀態或實際寫入開機啟動登錄（AGENTS.md「系統安全」）。
 
 ## 5. Phase 切分
 
@@ -350,5 +353,5 @@ Phase 01 完成後，Claude 就能先用 `memsweep-cli check` 檢查剩餘 commi
 
 ## 8. 核准後的規則檔更新
 
-- 本文件核准後，AGENTS.md 與 AGENTS_cht.md 的「Project」一節補上技術選型與目錄版面。
+- 本文件核准後，`AGENTS.md` 的「專案規則」一節補上技術選型與目錄版面。
 - 建置、測試、發佈指令在 Phase 01 實際確認後再寫入。

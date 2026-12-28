@@ -2990,10 +2990,4 @@ EOF
 - [ ] **實機確認 A-09**：執行 `app/artifacts/bin/MemSweep.Cli/debug/memsweep-cli.exe status`，確認有「Claude」一列（包含工作階段），且沒有單獨的「Claude Code」列。
 - [ ] **使用者驗收 A-01**：同時開著工作管理員「效能 > 記憶體」，對照 `status` 的 Commit 行與「已認可」，相差不超過 0.1 GB。
 - [ ] **開 PR**：所有 Task 都推送後，用 `/repo-open-pr` 開 PR（base `main`，head `phase-01-core-cli`）。合併由使用者決定，使用 merge commit。
-- [ ] **合併後更新規則檔**（文件直接進 `main`）：把 AGENTS.md「Technology」一節最後一行換成下面三行，AGENTS_cht.md「技術」一節同步改成對應的繁中內容，一起提交並推送到 `main`：
-
-  ```markdown
-  - Run every `dotnet` command inside `app/`, because `app/global.json` pins the SDK, the MSTest.Sdk version, and the test runner. For example: `(cd app && dotnet build)`.
-  - Test: `(cd app && dotnet test)`. Unit tests only: `(cd app && dotnet test --filter "TestCategory!=Live")`. Live tests read the real system and are read-only.
-  - Publish commands are added in Phase 04.
-  ```
+- [ ] **合併後更新規則檔**：在 `AGENTS.md` 的「測試」條目用繁體中文記錄建置、完整測試及排除即時測試的指令。發佈指令在 Phase 04 補上。

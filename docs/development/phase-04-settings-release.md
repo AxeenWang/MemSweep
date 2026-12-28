@@ -53,7 +53,7 @@ SPEC 沒有直接寫到、但實際使用最可能出問題的情況。每一項
 - 右鍵選單抽成 `TrayMenu.Build`，才能以單元測試確認 F-07 的四個項目與順序（`TrayController` 會建立系統匣圖示，不適合單元測試）。
 - `RunKeyRegistry` 直接讀寫使用者的登錄，不寫單元測試（Design 3.8 規定開發期間不實際切換）；只測它的機碼路徑與值名稱。這兩個是 `static readonly` 而不是 `const`：MSTest 的 MSTEST0032 會把常數之間的比較視為永遠成立而建置失敗。實際切換留到「Phase 收尾」，由使用者同意後確認。
 - 併入 PR #3 延後的小問題（Task 6）：紀錄檔裡換算成 UTC 會超出範圍的時間與大於 1 PB 的 GB 數值，原本會讓啟動當掉，改為「格式不符」；`PeakCsv` 的前五名欄數改用 `ReportFormatter.TopCount`；第一次取樣前按「完整清單…」改為記下，取樣完成後開啟（同小面板）。加上 Task 1 的資料夾重建，共四項。其餘延後項目（結束時 `Flush` 與最後一次取樣的競爭、啟動時暫時的共用違規、完整視窗回到螢幕中央、小面板沒拿到焦點時的收起、CLI 以相對路徑引用圖示、PR #2 的 B、C、D 組）不影響這次發佈，維持延後。
-- 發佈（Design 3.12）：兩個 `dotnet publish` 指令輸出到同一個資料夾，保留 pdb 以便當機時看得到行號。AGENTS.md 與 AGENTS_cht.md 的發佈指令是規則檔，隨本計畫直接提交到 main；README 屬於這個 Phase 的成果，在分支上修改（Task 7）。
+- 發佈（Design 3.12）：兩個 `dotnet publish` 指令輸出到同一個資料夾，保留 pdb 以便當機時看得到行號。`AGENTS.md` 的發佈指令是規則檔，隨本計畫直接提交到 main；README 屬於這個 Phase 的成果，在分支上修改（Task 7）。
 
 ## 共同執行規則
 

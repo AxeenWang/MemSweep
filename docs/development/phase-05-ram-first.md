@@ -57,7 +57,7 @@ SPEC 沒有直接寫到、但實際使用最可能出問題的情況。每一項
 - **即時測試**：A-10 的自動化替代是 RAM 使用率與 `dwMemoryLoad` 相差 1 以內；A-11 的自動化替代是測試行程自己的私用工作集與 `K32GetProcessMemoryInfo`（`PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize`）相差 25% 以內。後者的宣告放在測試專案的 `TestNative`，A-07 只掃描 Core、Desktop、Cli 組件。
 - **測試資料**：`ReportSamples.Typical()` 的六個應用程式改為各自指定 RAM，依 RAM 的順序（Windows、Claude、Microsoft Edge、WebView2、ChatGPT、Node.js）和依 commit 的順序不同；Claude 的 RAM 維持 1.6 GB，「系統」列以 RAM 計為 12.3 GB（20.5 − 8.2）。`AppGrouperTests` 的工作集與 RAM 刻意給不同的值（commit 的一半與四分之一），分得出程式用的是哪一個。
 - **原型驗證**：本計畫的每一段程式碼都取自 `.camp_claude` 裡的原型，每個 Task 都先看到 Step 2 的失敗再實作；共 28 個刻意改壞的規則都被測試抓到（例如前五名改回依 commit、「系統」列改用 commit、RAM 相同時不依名稱、XAML 的欄位或顏色繫結對調）。原型的 Release 建置 0 個警告，`dotnet test` 總計 341，失敗 0。
-- **不在這個分支**：版本號 1.1.0 在合併後依 AGENTS.md「Releases」另開 `release/v1.1.0`；AGENTS.md 與 AGENTS_cht.md 的專案描述已隨 SPEC 與 Design 提交到 main（abde774）。
+- **不在這個分支**：版本號 1.1.0 在合併後依 `AGENTS.md`「發佈」另開 `release/v1.1.0`；`AGENTS.md` 的專案描述已隨 SPEC 與 Design 提交到 main（abde774）。
 
 ## 共同執行規則
 

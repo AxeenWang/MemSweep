@@ -1,14 +1,15 @@
-# CodeLab agent areas: temp, persistent tools, user references
+# AI 的暫存與本機小工具
+/.camp/
 /.agent_tools/
-/.camp_codex/
-/.camp_claude/
-/.camp_references/
 
-# Personal agent settings
+# 使用者放的原始資料，可能含客戶文件或大檔案
+/docs/來源資料/
+
+# 個人設定
 /CLAUDE.local.md
 /.claude/settings.local.json
 
-# Build output and IDE files
+# 建置產出與開發環境
 /app/artifacts/
 .vs/
 *.user

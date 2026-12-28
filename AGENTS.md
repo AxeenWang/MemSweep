@@ -1,88 +1,37 @@
 # MemSweep
 
-> Canonical project rules. `AGENTS_cht.md` is the Traditional Chinese reference version.
-> If the two versions conflict, follow this file and report the inconsistency. Update both in the same change.
+## CodeLab 通用規範
 
-## CodeLab Governance Bootstrap
+開始工作前，先讀 `../../AGENTS.md` 的 CodeLab 通用規範。找不到就告訴我，並先照本專案的規則做。
 
-CodeLab-Governance: optional
+暫存檔只能放在本專案的 `.camp/claude/` 或 `.camp/codex/`，每件工作一個資料夾，不能放在其他地方。
 
-This project supports CodeLab-managed and standalone operation.
+本機小工具放在 `.agent_tools/`，清暫存時保留。`docs/來源資料/` 由我放原始資料，AI 只能讀。這兩個資料夾都不進 Git。
 
-When `../../AGENTS.md` contains the exact standalone line `CodeLab-Workspace-Root: v1` and the required anchors are available, use CodeLab-managed mode. Before project work, read `../../AGENTS.md` and `../../governance_eng.md`. Claude Code / Cowork also reads `../../CLAUDE.md`. Read `../../governance_cht.md` only for a request for the Chinese rule text, bilingual maintenance, or an inconsistency check.
+## 本專案的工作方式
 
-Otherwise, do not search elsewhere for substitutes. Use standalone mode and project-local rules. Without user authorization, do not read or write outside the project directory. Report the mode and reason in interactive work and non-interactive output.
+專案規範直接用台灣繁體中文撰寫及維護，以 `AGENTS.md` 為準。只有在需要翻譯時才新增其他語系的參考檔，放在 `語系對照/`。
 
-Change the marker to `CodeLab-Governance: required` when failed managed-mode verification must block project work.
+補充 CodeLab 通用規範，只適用 MemSweep。
 
-## Project
+- **分支**：功能用 `feature/`、修正用 `fix/`、重構用 `refactor/`、文件與治理用 `docs/`。文件也走分支。分階段開發時依序進行，每個 Phase 開工才建立分支，完成全部工作後再開 PR。
+- **提交**：自己的分支可以直接 commit 和 push。訊息用繁體中文，標題不加類型前綴，空一行再寫內容。訊息檔放在自己的 `.camp/<claude 或 codex>/<日期_工作名稱>/`，用 `git commit -F` 提交。推送前先 fetch，確認既有的遠端分支仍在。若已有 PR，確認它仍開啟。
+- **合併**：先問我。我同意後才在本機從 `main` 執行 `git merge --ff-only <分支>`，再推送 `main`。無法快轉時停下來告訴我。
+- **測試**：所有 `dotnet` 指令都在 `app/` 執行，讓 `global.json` 指定 SDK、MSTest.Sdk 和測試執行器。建置用 `dotnet build`，完整測試用 `dotnet test`，只跑單元測試用 `dotnet test --filter "TestCategory!=Live"`。即時測試只讀取系統資訊，開機自動啟動用假的登錄實作測試。
+- **發佈**：我要求才發佈，依 [設計第 3.12 節](docs/design.md#312-發佈) 辦理。版本號只改 `app/Directory.Build.props` 的 `Version`，走 `release/vX.Y.Z` 分支與 PR。合併後在對應的版本提交加上附註標籤 `vX.Y.Z`，只推送該標籤，不建立 GitHub Release。
+- **正式版**：驗收版放在 `app/artifacts/publish/MemSweep/`。正式版從標籤對應的提交發佈到全新、空的 `app/artifacts/release/vX.Y.Z/`。每次寫入 `D:\Utility\MemSweep\` 前先取得我的同意，等我結束 MemSweep 後再複製，保留既有的 `data\`。
 
-MemSweep is a read-only Windows memory monitor. A tray app shows physical RAM usage and the applications that use it, along with commit usage and commit peaks. A command-line tool lets an agent check commit headroom before memory-heavy work. `docs/spec.md` defines what to build, and `docs/design.md` defines how.
+## 專案規則
 
-- Remote: `https://github.com/AxeenWang/MemSweep.git`
-- Default branch: `main`
+MemSweep 是 Windows 11 x64 的唯讀記憶體監看工具。系統匣與程式清單以實體 RAM 為主，命令列、複製報告與尖峰紀錄以 Windows 已認可的記憶體量（commit）為主。使用方式見 [README.md](README.md)。
 
-### Technology
+- **文件**：需求與範圍見 [SPEC](docs/spec.md)，技術選型與階段順序見 [Design](docs/design.md)。新功能與大改動先寫簡短設計，等我同意後再實作。分階段開發時，先核准 SPEC 再寫 Design，核准 Design 後才在各階段開工時寫 `docs/development/phase-NN-<topic>.md`，引用對應條文原文。既有計畫記錄當時的做法，後續作業依現行規範。
+- **技術**：C#、.NET 10。桌面版使用 WPF，整個行程固定軟體繪圖，系統匣用 WinForms `NotifyIcon`。Win32 透過 `LibraryImport` 呼叫，記憶體與行程查詢限唯讀。執行時不依賴第三方套件，開發套件只有 MSTest。
+- **目錄**：程式與測試都放在 `app/`。`MemSweep.Core` 共用取樣與歸組邏輯，`MemSweep.Desktop` 和 `MemSweep.Cli` 分別產出 `MemSweep.exe` 和 `memsweep-cli.exe`，測試放在 `MemSweep.Core.Tests`。兩支程式共用 .NET 10 Desktop Runtime，以 `win-x64` 發佈到同一個資料夾。建置與發佈產出放在 `app/artifacts/`，不進 Git。
+- **語言**：文件、介面文字、程式碼註解與提交訊息用台灣繁體中文。程式識別字、分支與程式檔案名稱用英文。
 
-- C# on .NET 10. Windows use WPF with software rendering for the whole process; the tray icon uses the built-in WinForms `NotifyIcon`.
-- Win32 access goes through `LibraryImport` and is limited to read-only queries.
-- No third-party runtime dependencies. MSTest (`MSTest.Sdk`) is the only development-time package.
-- Publish framework-dependent for win-x64, with both exes in one folder.
-- Run every `dotnet` command inside `app/`, because `app/global.json` pins the SDK, the MSTest.Sdk version, and the test runner. For example: `(cd app && dotnet build)`.
-- Test: `(cd app && dotnet test)`. Unit tests only: `(cd app && dotnet test --filter "TestCategory!=Live")`. Live tests read the real system and are read-only.
-- Publish (framework-dependent, win-x64, both exes in `app/artifacts/publish/MemSweep/`): `(cd app && dotnet publish MemSweep.Desktop -c Release -r win-x64 --self-contained false -o artifacts/publish/MemSweep)` and `(cd app && dotnet publish MemSweep.Cli -c Release -r win-x64 --self-contained false -o artifacts/publish/MemSweep)`.
+### 系統安全
 
-## Language
-
-- Documents, code comments, and commit messages are written in Traditional Chinese (Taiwan).
-- Identifiers are English: code symbols, file and folder names, and branch names.
-- Commit subjects are Traditional Chinese only, with no type prefix such as `feat:` or `fix:`.
-
-## Documents
-
-Work follows three document layers, stored under `docs/`:
-
-1. **SPEC**: what to build and why, including scope and non-goals.
-2. **Design**: how to build it, including the technology stack, repository layout, and the ordered Phase list.
-3. **Development**: one implementation plan per Phase, written when that Phase starts, not in advance.
-
-The SPEC is approved before the Design is written, and the Design is approved before any Development plan. A Development plan quotes the SPEC and Design clauses it implements instead of paraphrasing them.
-
-## Repository Layout
-
-- The repository root holds only rule files, `README.md`, repository configuration, and `docs/`.
-- Application code (project files, source, tests, and build output) lives in `app/`. Never place it in the repository root.
-  - `app/` holds `MemSweep.slnx`, `global.json`, `Directory.Build.props`, and the projects `MemSweep.Core/`, `MemSweep.Desktop/` (builds `MemSweep.exe`), `MemSweep.Cli/` (builds `memsweep-cli.exe`), and `MemSweep.Core.Tests/`.
-  - Build and publish output goes to `app/artifacts/`, which is not versioned.
-- Development plans live in `docs/development/`, one file per Phase named `phase-NN-<topic>.md`.
-- Before proposing folder names, check that no name repeats the meaning of its parent or child, for example `src/src` or `app/src/app`.
-
-## Branches and Pull Requests
-
-- Documents (rule files, SPEC, Design, and Development plans) are committed directly to `main`.
-- Code changes go through a Phase branch and a pull request.
-- Create a Phase branch only when that Phase starts. Never create branches for later Phases in advance. Phases run strictly in order.
-- Push after each completed Task. Open the pull request only after every Task in the Phase is done.
-- The user decides when to merge. Merge with a merge commit.
-- After a merge, clean up every branch: delete the merged branch locally and on the remote, prune stale remote-tracking references, and confirm that only `main` remains locally, in the remote-tracking references, and on the remote, with no leftover worktree.
-- A small fix that changes neither the SPEC nor the Design may use a `fix/` branch when the user agrees.
-- Before every push, fetch and confirm that the remote branch still exists and that its pull request is not merged or closed.
-
-## Releases
-
-Design 3.12 defines the version rules and the release process. Release a new version only when the user asks.
-
-- The version is set once, in `Version` in `app/Directory.Build.props`, as `MAJOR.MINOR.PATCH`. A fix that leaves the SPEC unchanged raises PATCH. A feature that changes the SPEC raises MINOR. An incompatible change raises MAJOR, for example changed CLI arguments, exit codes, or JSON fields, or CSV or `settings.json` files from an older version that can no longer be read.
-- A version change goes through a `release/vX.Y.Z` branch and a pull request.
-- After the user merges it, create an annotated tag on that merge commit in `main` and push only that tag: `git tag -a vX.Y.Z -m "MemSweep X.Y.Z"` and `git push origin vX.Y.Z`. Do not create GitHub Releases.
-- Publish that commit to a new, empty `app/artifacts/release/vX.Y.Z/`: `(cd app && dotnet publish MemSweep.Desktop -c Release -r win-x64 --self-contained false -o artifacts/release/vX.Y.Z)` and `(cd app && dotnet publish MemSweep.Cli -c Release -r win-x64 --self-contained false -o artifacts/release/vX.Y.Z)`.
-- The installed copy is at `D:\Utility\MemSweep\`, outside the repository. Writing there needs the user's approval for each release. The user exits the running MemSweep first; then copy the release files over the installed copy and keep its `data\`. `app/artifacts/publish/MemSweep/` is for acceptance builds only.
-
-## System Safety
-
-MemSweep acts on the memory state of the whole machine, and the development machine is the user's daily computer.
-
-- Running anything that changes system memory state requires the user's explicit approval for that run. This includes trimming the working sets of other processes, purging the standby or modified page lists, flushing the file cache, and enabling token privileges.
-- Do not start elevated (administrator) processes or change system settings such as the page file without the user's explicit approval.
-- Read-only queries of memory status and process lists are allowed.
-- Never terminate the user's processes to free memory.
+- 可以直接唯讀查詢記憶體狀態與行程清單。測試不得改變系統記憶體狀態，也不得實際寫入開機啟動登錄。
+- 每次執行會改變系統記憶體狀態的操作前，都要取得我的明確同意，包括修剪其他行程的工作集、清除待命或已修改的分頁清單、清空檔案快取及啟用權杖權限。
+- 啟動系統管理員行程或修改分頁檔等系統設定前，先取得我的明確同意。絕不為了釋放記憶體而結束我的行程。
