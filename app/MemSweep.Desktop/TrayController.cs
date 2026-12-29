@@ -144,7 +144,8 @@ internal sealed class TrayController : IDisposable
     }
 
     private PanelModel BuildPanel() =>
-        PanelModel.Build(_latest!, _latestPeaks?.BootPeak, _settings.Current.Thresholds, _latestPeaks?.StorageWarning);
+        PanelModel.Build(_latest!, _latestPeaks?.BootPeak, _settings.Current.Thresholds,
+            _latestPeaks?.StorageWarning, PanelGrowth.Build(_latest!, _latestBaseline));
 
     // 第一次開啟時才建立，之後只顯示／隱藏：只用系統匣時，行程不必載入 WPF 視窗（約省 40 MB）
     private FlyoutWindow EnsureFlyout()

@@ -102,10 +102,7 @@ public sealed class FullWindowModel : ObservableObject
     {
         // 系統列固定最後。差額用未換算的位元組排序，同值時才比較目前用量。
         var ordered = rows.OrderBy(row => row.IsUnattributed)
-            .ThenByDescending(row => ByDelta ? row.DeltaBytes : null)
-            .ThenByDescending(row => row.RamBytes)
-            .ThenBy(row => row.Name, StringComparer.Ordinal)
-            .ThenBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => new RamRank(ByDelta ? row.DeltaBytes : null, row.RamBytes, row.Name, row.Key))
             .ToArray();
 
         for (int index = 0; index < ordered.Length; index++)

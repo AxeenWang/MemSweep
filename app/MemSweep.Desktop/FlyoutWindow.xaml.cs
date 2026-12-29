@@ -39,6 +39,7 @@ public partial class FlyoutWindow : Window
 
     public void ShowPanel()
     {
+        MaxHeight = SystemParameters.WorkArea.Height;
         Show();
         PlaceAtCorner();
         if (!Activate())
@@ -52,6 +53,7 @@ public partial class FlyoutWindow : Window
     public void HidePanel()
     {
         _inactiveCheck.Stop();
+        PanelView.DataContext = null;
         if (!IsVisible)
         {
             return;

@@ -50,12 +50,11 @@ public sealed class AppListRow : ObservableObject
 
     public bool IsNew { get => _isNew; private set => Set(ref _isNew, value); }
 
-    private void UpdateRam(long current, long? start, bool hasBaseline)
+    private void UpdateRam(long current, long? delta, bool isNew)
     {
         RamBytes = current;
         RamText = FullWindowModel.Gigabytes(current);
-        IsNew = hasBaseline && !start.HasValue && !IsUnattributed;
-        long? delta = hasBaseline ? current - start.GetValueOrDefault() : null;
+        IsNew = isNew;
         if (DeltaBytes != delta)
         {
             DeltaBytes = delta;
@@ -67,7 +66,8 @@ public sealed class AppListRow : ObservableObject
     {
         Name = app.Name;
         CountText = app.ProcessCount.ToString(CultureInfo.InvariantCulture);
-        UpdateRam(app.RamBytes, baseline?.Lookup(app.GroupKey), baseline is not null);
+        var delta = RamDelta.Compare(app, baseline);
+        UpdateRam(app.RamBytes, delta.Bytes, delta.IsNew);
         CommitText = FullWindowModel.Gigabytes(app.CommitBytes);
         // 明細和應用程式一樣依 RAM 排序（Design 3.6）
         var components = app.Components
@@ -88,7 +88,7 @@ public sealed class AppListRow : ObservableObject
     internal void UpdateUnattributed(long ramBytes, long commitBytes, RamBaseline? baseline)
     {
         Name = GroupedSnapshot.UnattributedName;
-        UpdateRam(ramBytes, baseline?.UnattributedRamBytes, baseline is not null);
+        UpdateRam(ramBytes, ramBytes - baseline?.UnattributedRamBytes, false);
         CommitText = FullWindowModel.Gigabytes(commitBytes);
     }
 }

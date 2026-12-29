@@ -126,6 +126,28 @@ public sealed class RamDeltaTests
     }
 
     [TestMethod]
+    public void UsesGroupIdentityAndRawBytesForCloseRanks()
+    {
+        var first = App("同名", 0) with { GroupKey = @"D:\a" };
+        var second = App("同名", 0) with { GroupKey = @"D:\b" };
+        var start = new RamBaseline(RamHistoryTests.At(0, first, second));
+        var a = first with { RamBytes = 8 * Mb, GroupKey = @"d:\A" };
+        var b = second with { RamBytes = 8 * Mb + 1 };
+        Assert.AreEqual((8 * Mb, false), RamDelta.Compare(a, start));
+        Assert.AreEqual((8 * Mb, true), RamDelta.Compare(a with { GroupKey = "new" }, start));
+        Assert.IsNull(RamDelta.Compare(a, null).Bytes);
+
+        var model = Model();
+        model.SortApps(true);
+        model.Update(RamHistoryTests.At(2, a, b), NoPeaks, start);
+        Assert.AreEqual("+8 MB", model.Apps[0].DeltaText);
+        Assert.AreEqual("+8 MB", model.Apps[1].DeltaText);
+        Assert.AreEqual(second.GroupKey, model.Apps[0].Key);
+        model.Update(RamHistoryTests.At(4, b with { RamBytes = a.RamBytes }, a), NoPeaks, start);
+        Assert.AreEqual(a.GroupKey, model.Apps[0].Key, ignoreCase: true);
+    }
+
+    [TestMethod]
     public void FormatsSizesAtBothUnitBoundaries()
     {
         Assert.AreEqual("—", RamDelta.Format(null));

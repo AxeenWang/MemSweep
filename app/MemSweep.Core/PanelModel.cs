@@ -14,7 +14,11 @@ public sealed record PanelRow(string Name, string CountText, string GigabytesTex
 /// </summary>
 public sealed record PanelModel(GaugeModel Ram, GaugeModel Commit, string PeakText, IReadOnlyList<PanelRow> Rows, string? Warning)
 {
-    public static PanelModel Build(GroupedSnapshot grouped, BootPeak? peak, UsageThresholds thresholds, string? warning = null)
+    /// <summary>只有小面板需要增加排名。總覽維持原有的摘要。</summary>
+    public PanelGrowth? Growth { get; init; }
+
+    public static PanelModel Build(GroupedSnapshot grouped, BootPeak? peak, UsageThresholds thresholds,
+        string? warning = null, PanelGrowth? growth = null)
     {
         var s = grouped.Snapshot;
         int ramPercent = TrayText.RamPercent(s);
@@ -46,7 +50,7 @@ public sealed record PanelModel(GaugeModel Ram, GaugeModel Commit, string PeakTe
                 true))
             .ToList();
 
-        return new PanelModel(ram, commit, DescribePeak(peak, s.Timestamp), rows, warning);
+        return new PanelModel(ram, commit, DescribePeak(peak, s.Timestamp), rows, warning) { Growth = growth };
     }
 
     private static string GaugeText(long used, long total, int percent) =>

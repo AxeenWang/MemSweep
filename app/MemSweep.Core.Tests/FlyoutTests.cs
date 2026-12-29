@@ -13,6 +13,91 @@ public sealed class FlyoutTests
 {
     private static FlyoutPanel LaidOutPanel(PanelModel model) => WpfLayout.LaidOut(new FlyoutPanel { DataContext = model });
 
+    [STATestMethod]
+    public void ReplacingTheModelReplacesTheGrowthListAndHintTogether()
+    {
+        var summary = PanelModel.Build(ReportSamples.Typical(), null, UsageThresholds.Default);
+        var panel = LaidOutPanel(summary);
+        var baseline = WpfLayout.Texts(panel.Summary);
+        var initial = new PanelGrowth("RAM 增加最多", "正在累積紀錄", []);
+        panel.DataContext = summary with { Growth = initial };
+        WpfLayout.LaidOut(panel);
+        CollectionAssert.Contains(WpfLayout.Texts(panel), "正在累積紀錄");
+
+        var growth = new PanelGrowth("近 3 分鐘 RAM 增加最多", null,
+            [new GrowthRow("排名測試", true, "+45 MB"), new GrowthRow("其他組別", false, "+1 KB")]);
+        panel.DataContext = summary with { Growth = growth };
+        WpfLayout.LaidOut(panel);
+        var texts = WpfLayout.Texts(panel);
+        CollectionAssert.IsSubsetOf(new[] { growth.Title, "排名測試", "新出現", "+45 MB", "+1 KB" }, texts);
+        CollectionAssert.DoesNotContain(texts, "正在累積紀錄");
+        Assert.HasCount(2, WpfLayout.Descendants(panel).OfType<ContentPresenter>().Where(c => c.Content is GrowthRow).ToArray());
+        CollectionAssert.AreEqual(baseline, WpfLayout.Texts(panel.Summary));
+
+        panel.DataContext = summary with { Growth = new PanelGrowth(growth.Title, "這段期間沒有程式增加 RAM", []) };
+        WpfLayout.LaidOut(panel);
+        CollectionAssert.Contains(WpfLayout.Texts(panel), "這段期間沒有程式增加 RAM");
+        CollectionAssert.DoesNotContain(WpfLayout.Texts(panel), "排名測試");
+        panel.DataContext = summary with { Growth = initial };
+        WpfLayout.LaidOut(panel);
+        CollectionAssert.DoesNotContain(WpfLayout.Texts(panel), growth.Title);
+        panel.DataContext = null;
+        WpfLayout.LaidOut(panel);
+        CollectionAssert.DoesNotContain(WpfLayout.Texts(panel), "正在累積紀錄");
+    }
+
+    [STATestMethod]
+    [DataRow("Light", 1.0)]
+    [DataRow("Light", 1.5)]
+    [DataRow("Dark", 1.0)]
+    [DataRow("Dark", 1.5)]
+    public void SmallWorkAreaScrollsOnlyTheContentAndKeepsDeltaAndActionsReadable(string theme, double scale)
+    {
+        string name = new('測', 120);
+        var growth = new PanelGrowth("近 10 分鐘 RAM 增加最多", null,
+            [new GrowthRow(name, true, "+12345 MB"), new GrowthRow("乙", false, "+900 KB"), new GrowthRow("丙", false, "+<1 KB")]);
+        var model = PanelModel.Build(ReportSamples.Typical(), null, UsageThresholds.Default, "尖峰警告", growth);
+        var panel = new FlyoutPanel { DataContext = model };
+        panel.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri($"pack://application:,,,/MemSweep;component/Themes/{theme}.xaml"),
+        });
+        System.Windows.Media.VisualTreeHelper.SetRootDpi(panel, new System.Windows.DpiScale(scale, scale));
+        WpfLayout.Sized(panel, 330, 315);
+        var elements = WpfLayout.Descendants(panel).ToArray();
+        var scroll = elements.OfType<ScrollViewer>().Single(s => s.Content is StackPanel);
+        Assert.IsTrue(scroll.ScrollableHeight > 0);
+        foreach (var button in elements.OfType<Button>().Where(b => b.Content is string))
+        {
+            Assert.IsFalse(scroll.IsAncestorOf(button));
+            Assert.IsTrue(button.TranslatePoint(new Point(), panel).Y + button.ActualHeight <= panel.ActualHeight);
+        }
+        var blocks = elements.OfType<TextBlock>().ToArray();
+        var label = blocks.First(t => t.Text == name);
+        Assert.AreEqual(TextTrimming.CharacterEllipsis, label.TextTrimming);
+        Assert.AreEqual(name, label.ToolTip);
+        Assert.IsTrue(label.ActualWidth > 0);
+        var value = blocks.Single(t => t.Text == "+12345 MB");
+        Assert.IsTrue(value.TranslatePoint(new Point(), panel).X + value.ActualWidth <= panel.ActualWidth);
+        CollectionAssert.Contains(WpfLayout.Texts(panel), "尖峰警告");
+    }
+
+    [STATestMethod]
+    public void HidingTheFlyoutDetachesItsModel()
+    {
+        var window = new FlyoutWindow();
+        try
+        {
+            window.PanelView.DataContext = PanelModel.Build(ReportSamples.Typical(), null, UsageThresholds.Default);
+            window.HidePanel();
+            Assert.IsNull(window.PanelView.DataContext);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [TestMethod]
     public void PlacesTheFlyoutAtTheBottomRightOfTheWorkArea()
     {
