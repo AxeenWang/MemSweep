@@ -1,13 +1,19 @@
 # MemSweep 工作交接
 
-更新於 2026-12-30（台灣時間）。**Phase 07 已通過驗收，1.3.0 已發佈並部署到 `D:\Utility\MemSweep\`。** 收尾時正式版正常常駐。本次沒有待補做的發佈步驟，接手時先查核現況，再等使用者指定下一項工作。
+更新於 2026-12-30（台灣時間）。**Phase 07 已通過驗收，1.3.0 已發佈並部署。** 16:14 複查時正式版仍在執行且有回應。接手時先查核現況，再等使用者指定下一項工作。
 
 ## 工作範圍與 Git 狀態
 
-- 專案根目錄 `D:\Taorbit\DevSpace\MemSweep`，2026-12-30 從 `D:\AxeenNexus\CodeLab\Projects\MemSweep` 整個資料夾搬來。搬遷的文件調整在 `docs/move-to-devspace` 分支，推送與合併狀態以 Git 核對為準。以下 Git 狀態是搬遷前 1.3.0 收尾時的紀錄。依序讀 [Taorbit 規範](../../AGENTS.md)、[DevSpace 規範](../AGENTS.md)、[專案規範](AGENTS.md) 和本檔。用 Git 核對分支、提交、工作區與遠端狀態。
+- 專案根目錄 `D:\Taorbit\DevSpace\MemSweep`，2026-12-30 從 `D:\AxeenNexus\CodeLab\Projects\MemSweep` 整個資料夾搬來。搬遷文件已納入 `main`。本次交接提交前已 fetch，`main` 與 `origin/main` 同指 `5580a03`。依使用者本次指示，保留交接檔修改並切回 `main`，刪除沒有獨有提交的本機分支 `docs/runtime-handoff`。本次授權僅限將這份交接直接提交並推送到 `main`。以下 Git 狀態是搬遷前 1.3.0 收尾時的紀錄。依序讀 [Taorbit 規範](../../AGENTS.md)、[DevSpace 規範](../AGENTS.md)、[專案規範](AGENTS.md) 和本檔。用 Git 核對分支、提交、工作區與遠端狀態。
 - 收尾時已成功 `git fetch origin`。本機 `main` 追蹤 `origin/main`，兩者及附註標籤 `v1.3.0` 指向同一筆版本提交 `4553e72c6ffe22d41d19713aa8e703f9e0fa2e39`（將 MemSweep 版本更新至 1.3.0）。領先 0、落後 0，沒有未推送的提交。
 - 已暫存與未暫存的已追蹤變更均為零。當時只有專案根目錄的 `HANDOFF.md` 未追蹤，搬遷後依 DevSpace 規範納入 Git。`.camp/` 和 `app/artifacts/` 皆由 Git 忽略。
 - [PR #16](https://github.com/AxeenWang/MemSweep/pull/16) 與 [PR #17](https://github.com/AxeenWang/MemSweep/pull/17) 均已從本機 `main` 快轉合併並推送，GitHub 核對為 `MERGED`。規格、功能與發佈分支（`docs/panel-ram-growth`、`feature/panel-ram-growth`、`release/v1.3.0`）的本機及遠端副本均已清理，僅剩 `main`。
+
+## 正式版執行狀態複查
+
+- 2026-12-30 16:14:40（UTC+8）在使用者的互動桌面工作階段確認，只有一個 `D:\Utility\MemSweep\MemSweep.exe`，檔案版本 1.3.0.0，PID 45032，啟動時間 11:21:17，行程有回應。單一執行個體鎖與顯示面板事件均存在，與部署時的行程相符。
+- 沙箱內查不到 MemSweep，也查不到同一工作階段的 explorer。日後查到零筆時，先確認查詢能看見桌面行程，再於使用者桌面工作階段唯讀核對執行路徑、啟動時間與 `Local\MemSweep.SingleInstance`、`Local\MemSweep.ShowPanel`。尖峰紀錄只在有變動時寫入，檔案時間無法單獨證明程式已停止。
+- 本次只查核執行狀態，沒有重啟、重新部署或重跑建置與測試。使用者尚未指定下一項需求。
 
 ## 已核准的行為與證據
 
@@ -32,5 +38,5 @@
 
 ## 下一步與權限
 
-1. Phase 07、1.3.0 發佈與部署均已完成，沒有已知阻塞或使用者指定的後續開發。接手先重查 Git 與正式版行程，等使用者說明下一項需求。
+1. Phase 07、1.3.0 發佈與部署均已完成，沒有已知阻塞或使用者指定的後續開發。接手先重查 Git 與正式版行程，若沙箱看不到桌面行程，依上方複查方式確認，等使用者說明下一項需求。
 2. 本次授權只適用本次操作。再次寫入正式版目錄前，先取得使用者明確同意並等使用者結束 MemSweep，保留 `data\`。驗收版與正式版共用單一執行個體，勿在正式版執行時啟動驗收版。保留本機驗收證據與備份，清理前先取得指示。
