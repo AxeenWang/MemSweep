@@ -4,7 +4,7 @@
 
 ## 工作範圍與 Git 狀態
 
-- 專案根目錄 `D:\Taorbit\DevSpace\MemSweep`，2026-12-30 從 `D:\AxeenNexus\CodeLab\Projects\MemSweep` 整個資料夾搬來。搬遷的文件調整在 `docs/move-to-devspace` 分支，尚未推送或合併。以下 Git 狀態是搬遷前 1.3.0 收尾時的紀錄。依序讀 [Taorbit 規範](../../AGENTS.md)、[DevSpace 規範](../AGENTS.md)、[專案規範](AGENTS.md) 和本檔。用 Git 核對分支、提交、工作區與遠端狀態。
+- 專案根目錄 `D:\Taorbit\DevSpace\MemSweep`，2026-12-30 從 `D:\AxeenNexus\CodeLab\Projects\MemSweep` 整個資料夾搬來。搬遷的文件調整在 `docs/move-to-devspace` 分支，推送與合併狀態以 Git 核對為準。以下 Git 狀態是搬遷前 1.3.0 收尾時的紀錄。依序讀 [Taorbit 規範](../../AGENTS.md)、[DevSpace 規範](../AGENTS.md)、[專案規範](AGENTS.md) 和本檔。用 Git 核對分支、提交、工作區與遠端狀態。
 - 收尾時已成功 `git fetch origin`。本機 `main` 追蹤 `origin/main`，兩者及附註標籤 `v1.3.0` 指向同一筆版本提交 `4553e72c6ffe22d41d19713aa8e703f9e0fa2e39`（將 MemSweep 版本更新至 1.3.0）。領先 0、落後 0，沒有未推送的提交。
 - 已暫存與未暫存的已追蹤變更均為零。當時只有專案根目錄的 `HANDOFF.md` 未追蹤，搬遷後依 DevSpace 規範納入 Git。`.camp/` 和 `app/artifacts/` 皆由 Git 忽略。
 - [PR #16](https://github.com/AxeenWang/MemSweep/pull/16) 與 [PR #17](https://github.com/AxeenWang/MemSweep/pull/17) 均已從本機 `main` 快轉合併並推送，GitHub 核對為 `MERGED`。規格、功能與發佈分支（`docs/panel-ram-growth`、`feature/panel-ram-growth`、`release/v1.3.0`）的本機及遠端副本均已清理，僅剩 `main`。
