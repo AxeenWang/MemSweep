@@ -1,8 +1,8 @@
 # MemSweep
 
-## CodeLab 通用規範
+## 上層規範
 
-開始工作前，先讀 `../../AGENTS.md` 的 CodeLab 通用規範。找不到就告訴我，並先照本專案的規則做。
+開始工作前，先讀 `../AGENTS.md`（DevSpace）和 `../../AGENTS.md`（Taorbit）。找不到就告訴我，並先照本專案的規則做。
 
 暫存檔只能放在本專案的 `.camp/claude/` 或 `.camp/codex/`，每件工作一個資料夾，不能放在其他地方。
 
@@ -12,10 +12,10 @@
 
 專案規範直接用台灣繁體中文撰寫及維護，以 `AGENTS.md` 為準。只有在需要翻譯時才新增其他語系的參考檔，放在 `語系對照/`。
 
-補充 CodeLab 通用規範，只適用 MemSweep。
+補充上層規範，只適用 MemSweep。
 
 - **分支**：功能用 `feature/`、修正用 `fix/`、重構用 `refactor/`、文件與治理用 `docs/`。文件也走分支。分階段開發時依序進行，每個 Phase 開工才建立分支，完成全部工作後再開 PR。
-- **提交**：自己的分支可以直接 commit 和 push。訊息用繁體中文，標題不加類型前綴，空一行再寫內容。訊息檔放在自己的 `.camp/<claude 或 codex>/<日期_工作名稱>/`，用 `git commit -F` 提交。推送前先 fetch，確認既有的遠端分支仍在。若已有 PR，確認它仍開啟。
+- **提交**：自己的分支可以直接 commit。遠端是公開的，push 前先問我。訊息用繁體中文，標題不加類型前綴，空一行再寫內容。訊息檔放在自己的 `.camp/<claude 或 codex>/<日期_工作名稱>/`，用 `git commit -F` 提交。推送前先 fetch，確認既有的遠端分支仍在。若已有 PR，確認它仍開啟。
 - **合併**：先問我。我同意後才在本機從 `main` 執行 `git merge --ff-only <分支>`，再推送 `main`。無法快轉時停下來告訴我。
 - **測試**：所有 `dotnet` 指令都在 `app/` 執行，讓 `global.json` 指定 SDK、MSTest.Sdk 和測試執行器。建置用 `dotnet build`，完整測試用 `dotnet test`，只跑單元測試用 `dotnet test --filter "TestCategory!=Live"`。即時測試只讀取系統資訊，開機自動啟動用假的登錄實作測試。
 - **發佈**：我要求才發佈，依 [設計第 3.12 節](docs/design.md#312-發佈) 辦理。版本號只改 `app/Directory.Build.props` 的 `Version`，走 `release/vX.Y.Z` 分支與 PR。合併後在對應的版本提交加上附註標籤 `vX.Y.Z`，只推送該標籤，不建立 GitHub Release。
